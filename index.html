@@ -1,0 +1,420 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>AI Resume Analyzer - 5th Sem Project</title>
+  <style>
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    body {
+      min-height: 100vh; padding: 24px;
+      font-family: "Segoe UI", Arial, sans-serif;
+      background: linear-gradient(135deg, #667eea, #764ba2);
+      color: #263238;
+    }
+    .container { width: min(950px, 100%); margin: auto; }
+    h1 { color: white; text-align: center; margin: 10px 0 22px; font-size: clamp(2rem, 5vw, 2.7rem); }
+    .card {
+      background: white; border-radius: 16px; padding: 28px;
+      margin: 18px 0; box-shadow: 0 12px 32px rgba(0,0,0,.16);
+    }
+    h2 { color: #34446b; margin-bottom: 18px; padding-bottom: 10px; border-bottom: 3px solid #667eea; }
+    h3 { color: #34495e; margin: 18px 0 8px; }
+    p { line-height: 1.5; }
+    input, textarea {
+      display: block; width: 100%; padding: 13px; margin: 9px 0;
+      border: 1px solid #cfd5df; border-radius: 8px; font: inherit;
+    }
+    input:focus, textarea:focus { outline: 2px solid #9aa8f5; border-color: #667eea; }
+    textarea { min-height: 135px; resize: vertical; }
+    button {
+      border: 0; border-radius: 8px; padding: 12px 18px; margin: 10px 7px 0 0;
+      background: #667eea; color: white; font-size: 15px; cursor: pointer;
+    }
+    button:hover { filter: brightness(.94); }
+    button.secondary { background: #64748b; }
+    button.danger { background: #dc4c4c; }
+    .hidden { display: none !important; }
+    .nav { display: flex; justify-content: flex-end; align-items: center; flex-wrap: wrap; gap: 8px; }
+    .nav span { margin-right: auto; }
+    .error { color: #c62828; margin-top: 8px; }
+    .success { color: #16834a; margin-top: 8px; }
+    .muted { color: #687385; font-size: 13px; }
+    .score-circle {
+      width: 145px; height: 145px; border-radius: 50%; margin: 20px auto;
+      display: flex; align-items: center; justify-content: center;
+      color: white; font-size: 40px; font-weight: 700;
+    }
+    .score-high { background: linear-gradient(135deg, #11998e, #38ef7d); }
+    .score-med { background: linear-gradient(135deg, #f093fb, #f5576c); }
+    .score-low { background: linear-gradient(135deg, #fa709a, #fee140); }
+    .grid { display: grid; grid-template-columns: 1fr 1fr; gap: 20px; }
+    .tag { display: inline-block; background: #eef1f5; padding: 6px 10px; margin: 4px; border-radius: 20px; font-size: 13px; }
+    .tag.match { background: #d8f5e5; color: #187846; }
+    .tag.miss { background: #fde1df; color: #a52d27; }
+    .suggestion { background: #fff6d9; border-left: 4px solid #edb92e; padding: 12px; margin: 9px 0; border-radius: 5px; }
+    .history-item { background: #f5f7fb; padding: 14px; margin: 10px 0; border-left: 4px solid #667eea; border-radius: 7px; }
+    .center { text-align: center; }
+    @media (max-width: 650px) {
+      body { padding: 12px; }
+      .card { padding: 19px; }
+      .grid { grid-template-columns: 1fr; }
+      .nav { justify-content: flex-start; }
+    }
+  </style>
+</head>
+<body>
+  <main class="container">
+    <h1>🎯 AI Resume Analyzer</h1>
+
+    <section id="authPage" class="card">
+      <h2 id="authTitle">Student Login</h2>
+      <div id="loginForm">
+        <input type="email" id="loginEmail" placeholder="Email ID" autocomplete="email">
+        <input type="password" id="loginPassword" placeholder="Password" autocomplete="current-password">
+        <button onclick="login()">Login</button>
+        <button class="secondary" onclick="showRegister()">New User? Register</button>
+        <p id="loginError" class="error" role="alert"></p>
+      </div>
+      <div id="registerForm" class="hidden">
+        <input type="text" id="regName" placeholder="Full Name" autocomplete="name">
+        <input type="email" id="regEmail" placeholder="Email ID" autocomplete="email">
+        <input type="password" id="regPassword" placeholder="Password (minimum 4 characters)" autocomplete="new-password">
+        <input type="password" id="regConfirm" placeholder="Confirm Password" autocomplete="new-password">
+        <button onclick="register()">Register</button>
+        <button class="secondary" onclick="showLogin()">Already have an account? Login</button>
+        <p id="regError" class="error" role="alert"></p>
+        <p id="regSuccess" class="success" role="status"></p>
+      </div>
+      <p class="muted">Student project prototype. Account data is stored locally in this browser.</p>
+    </section>
+
+    <section id="dashboard" class="hidden">
+      <div class="nav card">
+        <span>Welcome, <b id="userName"></b></span>
+        <button class="secondary" onclick="showHistory()">My History</button>
+        <button class="danger" onclick="logout()">Logout</button>
+      </div>
+
+      <section id="uploadPage" class="card">
+        <h2>Step 1: Add Resume & Job Description</h2>
+        <h3>📄 Resume Text</h3>
+        <p class="muted">Open your PDF/DOCX resume, copy its text, and paste it below.</p>
+        <textarea id="resumeInput" placeholder="Paste your complete resume text here..."></textarea>
+        <h3>💼 Job Description</h3>
+        <p class="muted">Copy the job description from a job listing and paste it below.</p>
+        <textarea id="jdInput" placeholder="Paste the job description here..."></textarea>
+        <button onclick="analyzeResume()">🔍 Analyze Resume</button>
+        <button class="secondary" onclick="loadSample()">Load Sample Data</button>
+      </section>
+
+      <section id="resultPage" class="card hidden">
+        <h2>📊 Analysis Results</h2>
+        <div id="scoreCircle" class="score-circle">0%</div>
+        <p id="scoreLabel" class="center muted">Overall Match Score</p>
+        <div class="grid">
+          <div>
+            <h3>✅ Matched Keywords <span id="matchCount"></span></h3>
+            <div id="matchedTags"></div>
+          </div>
+          <div>
+            <h3>❌ Missing Keywords <span id="missCount"></span></h3>
+            <div id="missingTags"></div>
+          </div>
+        </div>
+        <h3>💡 Suggestions to Improve</h3>
+        <div id="suggestions"></div>
+        <h3>📋 ATS Compatibility Checks</h3>
+        <div id="atsCheck"></div>
+        <button onclick="backToUpload()">Analyze Another Resume</button>
+        <button onclick="saveResult()">💾 Save to History</button>
+      </section>
+
+      <section id="historyPage" class="card hidden">
+        <h2>📁 Your Analysis History</h2>
+        <div id="historyList"></div>
+        <button onclick="backToUpload()">Back to Dashboard</button>
+      </section>
+    </section>
+  </main>
+
+  <script>
+    // This is a front-end demonstration. Do not use real passwords or sensitive data.
+    let currentUser = null;
+    let currentAnalysis = null;
+
+    function getUsers() {
+      try { return JSON.parse(localStorage.getItem("resumeAnalyzerUsers") || "{}"); }
+      catch (error) { return {}; }
+    }
+
+    function setUsers(users) {
+      localStorage.setItem("resumeAnalyzerUsers", JSON.stringify(users));
+    }
+
+    function showRegister() {
+      document.getElementById("loginForm").classList.add("hidden");
+      document.getElementById("registerForm").classList.remove("hidden");
+      document.getElementById("authTitle").textContent = "Student Registration";
+      document.getElementById("loginError").textContent = "";
+    }
+
+    function showLogin() {
+      document.getElementById("registerForm").classList.add("hidden");
+      document.getElementById("loginForm").classList.remove("hidden");
+      document.getElementById("authTitle").textContent = "Student Login";
+      document.getElementById("regError").textContent = "";
+      document.getElementById("regSuccess").textContent = "";
+    }
+
+    function register() {
+      const name = document.getElementById("regName").value.trim();
+      const email = document.getElementById("regEmail").value.trim().toLowerCase();
+      const password = document.getElementById("regPassword").value;
+      const confirm = document.getElementById("regConfirm").value;
+      const error = document.getElementById("regError");
+      const success = document.getElementById("regSuccess");
+      error.textContent = "";
+      success.textContent = "";
+
+      if (!name || !email || !password || !confirm) {
+        error.textContent = "All fields are required.";
+        return;
+      }
+      if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) {
+        error.textContent = "Please enter a valid email address.";
+        return;
+      }
+      if (password.length < 4) {
+        error.textContent = "Password must be at least 4 characters.";
+        return;
+      }
+      if (password !== confirm) {
+        error.textContent = "Passwords do not match.";
+        return;
+      }
+
+      const users = getUsers();
+      if (users[email]) {
+        error.textContent = "This email is already registered.";
+        return;
+      }
+      users[email] = { name, password, history: [] };
+      setUsers(users);
+      success.textContent = "Registration successful. Please log in.";
+      document.getElementById("regName").value = "";
+      document.getElementById("regEmail").value = "";
+      document.getElementById("regPassword").value = "";
+      document.getElementById("regConfirm").value = "";
+      setTimeout(showLogin, 1000);
+    }
+
+    function login() {
+      const email = document.getElementById("loginEmail").value.trim().toLowerCase();
+      const password = document.getElementById("loginPassword").value;
+      const users = getUsers();
+      const error = document.getElementById("loginError");
+
+      if (!users[email] || users[email].password !== password) {
+        error.textContent = "Invalid email or password.";
+        return;
+      }
+      currentUser = email;
+      localStorage.setItem("resumeAnalyzerCurrentUser", email);
+      document.getElementById("userName").textContent = users[email].name;
+      document.getElementById("authPage").classList.add("hidden");
+      document.getElementById("dashboard").classList.remove("hidden");
+      error.textContent = "";
+      showPage("uploadPage");
+    }
+
+    function logout() {
+      currentUser = null;
+      currentAnalysis = null;
+      localStorage.removeItem("resumeAnalyzerCurrentUser");
+      document.getElementById("dashboard").classList.add("hidden");
+      document.getElementById("authPage").classList.remove("hidden");
+      document.getElementById("loginPassword").value = "";
+      showLogin();
+    }
+
+    function showPage(pageId) {
+      ["uploadPage", "resultPage", "historyPage"].forEach(id => {
+        document.getElementById(id).classList.toggle("hidden", id !== pageId);
+      });
+    }
+
+    function analyzeResume() {
+      const resume = document.getElementById("resumeInput").value.trim();
+      const jd = document.getElementById("jdInput").value.trim();
+
+      if (!resume || !jd) {
+        alert("Please paste both your resume and the job description.");
+        return;
+      }
+
+      const resumeLow = resume.toLowerCase();
+      const jdLow = jd.toLowerCase();
+      const stopWords = new Set([
+        "the", "and", "for", "with", "you", "are", "will", "this", "that",
+        "have", "from", "your", "our", "can", "job", "role", "work", "good",
+        "looking", "required", "responsibilities", "preferred"
+      ]);
+
+      let keywords = jdLow.match(/\b[a-z][a-z+#.]{2,}\b/g) || [];
+      keywords = [...new Set(keywords.filter(word => !stopWords.has(word) && word.length > 2))];
+
+      const matched = [];
+      const missing = [];
+      keywords.forEach(word => {
+        if (resumeLow.includes(word)) matched.push(word);
+        else missing.push(word);
+      });
+
+      const score = keywords.length ? Math.round((matched.length / keywords.length) * 100) : 0;
+
+      const atsChecks = [
+        { name: "Contact Information", pass: resume.includes("@") && /\b\d{10}\b/.test(resume) },
+        { name: "Education Section", pass: /education|b\.?tech|bachelor|degree/i.test(resume) },
+        { name: "Experience / Projects", pass: /experience|project|internship/i.test(resume) },
+        { name: "Skills Section", pass: /skills|technologies/i.test(resume) },
+        { name: "Word Count above 200", pass: resume.split(/\s+/).filter(Boolean).length > 200 }
+      ];
+
+      const suggestions = [];
+      if (score < 50) suggestions.push("Your keyword match is below 50%. Tailor your resume to the job description.");
+      if (missing.length) suggestions.push("Review relevant missing keywords: " + missing.slice(0, 8).join(", "));
+      if (!atsChecks[0].pass) suggestions.push("Add a professional email address and a 10-digit phone number.");
+      if (!atsChecks[2].pass) suggestions.push("Add a Projects, Internship, or Experience section.");
+      if (!atsChecks[3].pass) suggestions.push("Add a clearly labelled Skills or Technologies section.");
+      if (resume.split(/\s+/).filter(Boolean).length < 200) suggestions.push("Consider adding relevant project details and measurable achievements.");
+      if (!/achieved|improved|developed|created|implemented/i.test(resume)) suggestions.push('Use action verbs such as "Developed", "Implemented", and "Improved".');
+      if (score >= 80) suggestions.push("Strong keyword overlap. Proofread your resume and verify that every claim is accurate.");
+      if (!suggestions.length) suggestions.push("Your resume looks well aligned. Review formatting and verify all details before applying.");
+
+      currentAnalysis = {
+        date: new Date().toLocaleString(),
+        score,
+        matched: matched.length,
+        missing: missing.length,
+        jdSnippet: jd.slice(0, 100) + (jd.length > 100 ? "..." : "")
+      };
+
+      showResults(score, matched, missing, suggestions, atsChecks);
+    }
+
+    function showResults(score, matched, missing, suggestions, atsChecks) {
+      showPage("resultPage");
+
+      const circle = document.getElementById("scoreCircle");
+      circle.textContent = score + "%";
+      circle.className = "score-circle " +
+        (score >= 70 ? "score-high" : score >= 50 ? "score-med" : "score-low");
+
+      document.getElementById("scoreLabel").textContent =
+        score >= 70 ? "Great Match!" : score >= 50 ? "Good, but can improve" : "Needs Improvement";
+
+      document.getElementById("matchCount").textContent = "(" + matched.length + ")";
+      document.getElementById("matchedTags").innerHTML =
+        matched.slice(0, 30).map(word => `<span class="tag match">${escapeHTML(word)}</span>`).join("") ||
+        "<p>No matching keywords found.</p>";
+
+      document.getElementById("missCount").textContent = "(" + missing.length + ")";
+      document.getElementById("missingTags").innerHTML =
+        missing.slice(0, 30).map(word => `<span class="tag miss">${escapeHTML(word)}</span>`).join("") ||
+        "<p>Great! No missing keywords found.</p>";
+
+      document.getElementById("suggestions").innerHTML =
+        suggestions.map(item => `<div class="suggestion">💡 ${escapeHTML(item)}</div>`).join("");
+
+      document.getElementById("atsCheck").innerHTML =
+        atsChecks.map(check =>
+          `<p>${check.pass ? "✅" : "❌"} ${escapeHTML(check.name)}</p>`
+        ).join("");
+    }
+
+    function escapeHTML(value) {
+      return String(value).replace(/[&<>"']/g, char => ({
+        "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;"
+      })[char]);
+    }
+
+    function backToUpload() {
+      showPage("uploadPage");
+      document.getElementById("resumeInput").value = "";
+      document.getElementById("jdInput").value = "";
+      currentAnalysis = null;
+    }
+
+    function saveResult() {
+      if (!currentAnalysis || !currentUser) {
+        alert("Please analyze a resume before saving.");
+        return;
+      }
+      const users = getUsers();
+      users[currentUser].history = users[currentUser].history || [];
+      users[currentUser].history.unshift(currentAnalysis);
+      setUsers(users);
+      alert("Analysis saved to your history.");
+    }
+
+    function showHistory() {
+      const users = getUsers();
+      const history = (users[currentUser] && users[currentUser].history) || [];
+      const list = document.getElementById("historyList");
+
+      if (!history.length) {
+        list.innerHTML = "<p>No analysis history yet. Analyze a resume first.</p>";
+      } else {
+        list.innerHTML = history.map((item, index) => `
+          <div class="history-item">
+            <h3>Analysis #${history.length - index} — Score: ${item.score}%</h3>
+            <p><b>Date:</b> ${escapeHTML(item.date)}</p>
+            <p><b>Matched:</b> ${item.matched} keywords | <b>Missing:</b> ${item.missing} keywords</p>
+            <p><b>Job description:</b> ${escapeHTML(item.jdSnippet)}</p>
+          </div>
+        `).join("");
+      }
+      showPage("historyPage");
+    }
+
+    function loadSample() {
+      document.getElementById("resumeInput").value = `John Doe
+Email: john.doe@gmail.com | Phone: 9876543210
+
+Education:
+B.Tech Computer Science, XYZ University, 2024, CGPA: 8.5
+
+Skills:
+Python, Java, HTML, CSS, JavaScript, MySQL, Git
+
+Projects:
+1. E-commerce Website - Developed using HTML, CSS, JavaScript. Implemented cart functionality.
+2. Library Management System - Created in Python with MySQL database.
+
+Achievements:
+Won 1st prize in college hackathon 2023`;
+
+      document.getElementById("jdInput").value = `We are looking for a Python Developer with experience in web development.
+
+Required Skills: Python, Django, JavaScript, HTML, CSS, MySQL, Git, REST API
+Good to have: React, AWS, Docker
+
+Responsibilities: Develop backend services, work with databases, collaborate with frontend team.
+Experience: 0-2 years. B.Tech in Computer Science preferred.`;
+    }
+
+    window.addEventListener("DOMContentLoaded", () => {
+      const savedUser = localStorage.getItem("resumeAnalyzerCurrentUser");
+      const users = getUsers();
+      if (savedUser && users[savedUser]) {
+        currentUser = savedUser;
+        document.getElementById("userName").textContent = users[savedUser].name;
+        document.getElementById("authPage").classList.add("hidden");
+        document.getElementById("dashboard").classList.remove("hidden");
+        showPage("uploadPage");
+      }
+    });
+  </script>
+</body>
+</html>
